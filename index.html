@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASCII Eyes</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #000;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      font-family: "Courier New", Courier, monospace;
+    }
+    canvas {
+      max-width: 100vw;
+      max-height: 100vh;
+      display: block;
+    }
+    video { display: none; }
+    .hint {
+      position: fixed;
+      bottom: 14px;
+      color: #666;
+      font-size: 12px;
+      text-align: center;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <video id="video" src="eyes.mp4" autoplay loop muted playsinline></video>
+  <canvas id="canvas"></canvas>
+  <div class="hint" id="hint">Tap anywhere if animation doesn't start</div>
+
+  <script>
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const hint = document.getElementById("hint");
+
+    // --- Settings ---
+    const COLS = 120;          // Zyada detail ke liye 150 karein, fast chalane ke liye 90
+    const FONT_SIZE = 10;      // Character ka size
+    const ASCII_CHARS = "@%#*+=-:. ";
+
+    const offCanvas = document.createElement("canvas");
+    const offCtx = offCanvas.getContext("2d", { willReadFrequently: true });
+
+    let rows = 0;
+    const charW = FONT_SIZE * 0.6;
+    const charH = FONT_SIZE;
+
+    function setup() {
+      const vw = video.videoWidth;
+      const vh = video.videoHeight;
+      if (!vw || !vh) return;
+
+      const aspect = vh / vw;
+      rows = Math.max(10, Math.floor(COLS * aspect * 0.55));
+
+      offCanvas.width = COLS;
+      offCanvas.height = rows;
+
+      canvas.width = Math.floor(COLS * charW);
+      canvas.height = Math.floor(rows * charH);
+
+      ctx.font = bold ${FONT_SIZE}px "Courier New", monospace;
+      ctx.textBaseline = "top";
+    }
+
+    function render() {
+      if (!video.paused && !video.ended && rows > 0) {
+        offCtx.drawImage(video, 0, 0, COLS, rows);
+        const frame = offCtx.getImageData(0, 0, COLS, rows).data;
+
+        ctx.fillStyle = "#000";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        const maxIdx = ASCII_CHARS.length - 1;
+
+        for (let y = 0; y < rows; y++) {
+          for (let x = 0; x < COLS; x++) {
+            const i = (y * COLS + x) * 4;
+            const r = frame[i];
+            const g = frame[i + 1];
+            const b = frame[i + 2];
+
+            const brightness = 0.299 * r + 0.587 * g + 0.114 * b;
+            const charIdx = Math.floor((brightness / 255) * maxIdx);
+            const ch = ASCII_CHARS[maxIdx - charIdx];
+
+            ctx.fillStyle = rgb(${r},${g},${b});
+            ctx.fillText(ch, x * charW, y * charH);
+          }
+        }
+      }
+      requestAnimationFrame(render);
+    }
+
+    video.addEventListener("loadedmetadata", () => {
+      setup();
+      video.play().catch(() => {});
+      requestAnimationFrame(render);
+    });
+
+    video.addEventListener("playing", () => {
+      if (hint) hint.style.display = "none";
+    });
+
+    // Phone browser mein autoplay block ho toh tap se start hoga
+    document.body.addEventListener("click", () => {
+      video.play().catch(() => {});
+    });
+  </script>
+</body>
+</html>
